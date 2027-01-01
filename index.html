@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Téléchargement</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0720;color:#f6f2ff;font:18px/1.5 system-ui,sans-serif;text-align:center}p{max-width:30ch;padding:24px}</style>
+<p id="etat" role="status">Ouverture…</p>
+<script>
+// Rien de lisible ici sans le code, qui est après le # du lien : il ne part jamais vers le site.
+const code = decodeURIComponent(location.hash.slice(1)).trim(), texte = new TextEncoder(), H = { name: 'HMAC', hash: 'SHA-256' }
+const sceau = async (cle, t) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', cle, H, false, ['sign']), texte.encode(t))
+async function prendre(quoi, avance) {
+  const c = texte.encode(code), nom = [...new Uint8Array(await sceau(await sceau(c, 'nom'), quoi))].map(x => x.toString(16).padStart(2, '0')).join('')
+  const r = await fetch(`d/${nom.slice(0, 2)}/${nom}`)
+  if (!r.ok) throw Error(r.status)
+  const total = +r.headers.get('content-length'), lecteur = r.body.getReader(), bouts = []
+  for (let recu = 0, m; !(m = await lecteur.read()).done;) {
+    bouts.push(m.value)
+    avance?.((recu += m.value.length) / total)
+  }
+  const d = await new Blob(bouts).arrayBuffer()
+  const cle = await crypto.subtle.importKey('raw', await sceau(c, 'aes'), 'AES-CBC', false, ['decrypt'])
+  return crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, cle, d.slice(16))
+}
+addEventListener('hashchange', () => location.reload())
+;(async () => {
+  const etat = document.getElementById('etat')
+  if (!code) return etat.textContent = 'Il manque la fin du lien. Demande à celui qui te l’a envoyé de le copier en entier.'
+  try {
+    const page = new TextDecoder().decode(await prendre('page'))
+    const d = new DOMParser().parseFromString(page, 'text/html')
+    document.title = d.title
+    document.querySelector('style').replaceWith(...d.querySelectorAll('style'))
+    const scripts = [...d.querySelectorAll('script')]
+    scripts.forEach(s => s.remove())
+    document.body.replaceChildren(...d.body.childNodes)
+    for (const s of scripts) document.body.append(Object.assign(document.createElement('script'), { textContent: s.textContent }))
+  } catch (e) {
+    etat.textContent = e.message === '404' ? 'Ce lien n’est pas bon. Demande-le à nouveau.' : 'La page ne répond pas. Vérifie ta connexion, puis recharge.'
+  }
+})()
+</script>
+</html>
