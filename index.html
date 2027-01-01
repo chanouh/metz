@@ -33,6 +33,7 @@ addEventListener('hashchange', () => location.reload())
     const d = new DOMParser().parseFromString(page, 'text/html')
     document.title = d.title
     document.querySelector('style').replaceWith(...d.querySelectorAll('style'))
+    document.head.append(...d.querySelectorAll('link'))
     const scripts = [...d.querySelectorAll('script')]
     scripts.forEach(s => s.remove())
     document.body.replaceChildren(...d.body.childNodes)
