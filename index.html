@@ -11,9 +11,9 @@
 // Rien de lisible ici sans le code, qui est après le # du lien : il ne part jamais vers le site.
 const code = decodeURIComponent(location.hash.slice(1)).trim(), texte = new TextEncoder(), H = { name: 'HMAC', hash: 'SHA-256' }
 const sceau = async (cle, t) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', cle, H, false, ['sign']), texte.encode(t))
-async function prendre(quoi, avance) {
+async function prendre(quoi, avance, ou = '') {
   const c = texte.encode(code), nom = [...new Uint8Array(await sceau(await sceau(c, 'nom'), quoi))].map(x => x.toString(16).padStart(2, '0')).join('')
-  const r = await fetch(`d/${nom.slice(0, 2)}/${nom}`)
+  const r = await fetch(`${ou}d/${nom.slice(0, 2)}/${nom}`)
   if (!r.ok) throw Error(r.status)
   const total = +r.headers.get('content-length'), lecteur = r.body.getReader(), bouts = []
   for (let recu = 0, m; !(m = await lecteur.read()).done;) {
